@@ -69,7 +69,7 @@ def integrate_trajectory(x0, y0, vx0, vy0,
     energy_initial = total_energy(x, y, vx, vy,
                                   m, kappa, R)
 
-    max_relative_ernergy_error = 0.0
+    max_relative_energy_error = 0.0
 
     for step in range(max_steps):
         x_new = x + vx*dt +0.5 * ax * dt**2
@@ -105,8 +105,8 @@ def integrate_trajectory(x0, y0, vx0, vy0,
         if r>= r_det:
             break
 
-        else:
-            raise RuntimeError('Detecto radius was not reached')
+    else:
+        raise RuntimeError('Detecto radius was not reached')
 
     energy_final = total_energy(x, y, vx, vy,
                                 m, kappa, R)

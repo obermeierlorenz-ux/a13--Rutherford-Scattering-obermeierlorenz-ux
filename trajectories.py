@@ -44,8 +44,40 @@ def head_on_test(dt=0.02):
             'max relative energy error = '
             f'{result["max_relative_energy_error"]:.3e}'
         )
-        
+
+def head_on_timestep_study():
+
+    L=100.0
+    energies = [0.75, 1.25, 5.0]
+    dt_values = [0.04, 0.02, 0.01]
+
+    print()
+    print('Head-on timestep study')
+    print('E | dt | r_min | theta_det | max relative energy error')
+    print('-' * 65)
+
+    for E in energies:
+
+        for dt in dt_values:
+
+            v0 = initial_speed(0.0, E, L)
+
+            result = integrate_trajectory(
+                0.0, -L,
+                0.0, v0,
+                dt
+            )
+
+            print(
+                f'{E:4.2f} | '
+                f'{dt:4.2f} | '
+                f'{result["r_min"]:7.5f} | '
+                f'{result["theta_det_deg"]:9.3f} | '
+                f'{result["max_relative_energy_error"]:.3e}'
+            )
+
 
 if __name__ == '__main__':
     check_force()
     head_on_test()
+    head_on_timestep_study
