@@ -1,5 +1,6 @@
 import numpy as np
 from model import force
+from scattering import initial_speed, integrate_trajectory 
 
 def check_force(kappa=1, R=1.0):
 
@@ -21,6 +22,30 @@ def check_force(kappa=1, R=1.0):
     assert np.isclose(inside_boundary_x, outside_boundary_x)
     assert np.isclose(Fx_boundary, inside_boundary_x)
 
+def head_on_test(dt=0.02):
+    L = 100.0
+    energies = [0.75, 1.25, 5.0]
+
+    print()
+    print('Head-on test')
+
+    for E in energies:
+
+        v0 = initial_speed(0.0, E, L)
+
+        result = integrate_trajectory(0.0, -L,
+                                      0.0, v0, dt)
+
+        print()
+        print(f'E = {E}')
+        print(f'r_min = {result["r_min"]:.6f}')
+        print(f'theta_det = {result["theta_det_deg"]:.3f} degrees')
+        print(
+            'max relative energy error = '
+            f'{result["max_relative_energy_error"]:.3e}'
+        )
+        
 
 if __name__ == '__main__':
     check_force()
+    head_on_test()
