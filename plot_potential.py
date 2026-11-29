@@ -18,6 +18,7 @@ U_outside_at_R = kappa / R
 print('Interior value at r = R:', U_inside_at_R)
 print('Extorior value at r = R:', U_outside_at_R)
 
+
 fig, ax = plt.subplots()
 image= ax.pcolormesh(X, Y, U, shading='auto', cmap='viridis')
 circle = plt.Circle((0, 0),
