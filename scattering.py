@@ -13,11 +13,11 @@ def initial_speed(x0, E,
     if L <= 0:
         raise ValueError('L must be positive.')
 
-    U_initial = float(potential_energy(x0, -L, kappa, R))
+    U_initial = potential_energy(x0, -L, kappa, R)
 
     kinetic_energy = E - U_initial
 
-    if kinetic_energy <= 0:
+    if np.any(kinetic_energy <= 0):
         raise ValueError('Total energy must be greater than teh initial potential energy')
 
     return np.sqrt(2 * kinetic_energy / m)
@@ -122,3 +122,88 @@ def integrate_trajectory(x0, y0, vx0, vy0,
             'final_energy': energy_final,
             'max_relative_energy_error': max_relative_energy_error,
             'theta_det_deg': theta_det_deg,}
+
+def integrate_ensemble(
+        x0_values,
+        E,
+        dt,
+        y0=-100.0,
+        r_det=500.0,
+        m=1.0,
+        kappa=1.0,
+        R=1.0,
+        max_steps=1_000_000
+    ):
+
+    x0_values = np.asarray(x0_values, dtype=float)
+
+    if x0_values.ndim != 1:
+        raise ValueError('x0_values must be a one-dimensional array.')
+
+    if dt <= 0:
+        raise ValueError('dt must be positive.')
+
+    x = x0_values.copy()
+    y = np.full(len(x), y0)
+
+    vx = np.zeros(len(x))
+    vy = initial_speed(
+        x0_values,
+        E,
+        L=abs(y0),
+        m=m,
+        kappa=kappa,
+        R=R
+    )
+
+    Fx, Fy = force(x, y, kappa, R)
+    ax = Fx / m
+    ay = Fy / m
+
+    r_min = np.hypot(x, y)
+    active = np.ones(len(x), dtype=bool)
+
+    for step in range(max_steps):
+
+        indices = np.where(active)[0]
+
+        if len(indices) == 0:
+            break
+
+        x_new = x[indices] + vx[indices] * dt + 0.5 * ax[indices] * dt**2
+        y_new = y[indices] + vy[indices] * dt + 0.5 * ay[indices] * dt**2
+
+        Fx_new, Fy_new = force(x_new, y_new, kappa, R)
+        ax_new = Fx_new / m
+        ay_new = Fy_new / m
+
+        vx_new = vx[indices] + 0.5 * (ax[indices] + ax_new) * dt
+        vy_new = vy[indices] + 0.5 * (ay[indices] + ay_new) * dt
+
+        x[indices] = x_new
+        y[indices] = y_new
+        vx[indices] = vx_new
+        vy[indices] = vy_new
+        ax[indices] = ax_new
+        ay[indices] = ay_new
+
+        r = np.hypot(x_new, y_new)
+        r_min[indices] = np.minimum(r_min[indices], r)
+
+        reached_detector = r >= r_det
+        active[indices[reached_detector]] = False
+
+    if np.any(active):
+        raise RuntimeError('Detector radius was not reached for all particles.')
+
+    theta_det_deg = np.degrees(np.arctan2(x, y))
+
+    return {
+        'x0': x0_values,
+        'final_x': x,
+        'final_y': y,
+        'final_vx': vx,
+        'final_vy': vy,
+        'r_min': r_min,
+        'theta_det_deg': theta_det_deg
+    }
