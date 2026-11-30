@@ -5,6 +5,7 @@ from scattering import (
     integrate_ensemble
 )
 import matplotlib.pyplot as plt
+import argparse
 
 def batch_validation(dt=0.01):
     L = 100.0
@@ -223,7 +224,7 @@ def plot_scattering_angle_histogram(ensembles):
 
     plt.xlabel('Detector angle $\\theta_{det}$ (degrees)')
     plt.ylabel('Count (log scale)')
-    plt.title('Scattering-Angle Distributions')
+    plt.title('Detector-Angle Distributions')
     plt.grid()
     plt.legend()
     plt.tight_layout()
@@ -439,7 +440,32 @@ def plot_angle_vs_incoming_position(ensembles):
 
 
 if __name__ == '__main__':
-    ensembles = load_ensembles()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        '--load',
+        action='store_true',
+        help='Load saved ensemble data instead of rerunning simulations.'
+    )
+
+    args = parser.parse_args()
+
+    if args.load:
+        ensembles = load_ensembles()
+    else:
+        batch_validation()
+
+        rng = np.random.default_rng(44)
+
+        ensembles = run_all_ensembles(
+            rng,
+            n_samples=100_000,
+            dt=0.01
+        )
+
+        save_ensembles(ensembles)
+
+    print_ensemble_summary(ensembles)
+
     plot_incoming_positions(ensembles)
     plot_scattering_angle_histogram(ensembles)
     plot_closest_approach_histograms(ensembles)
