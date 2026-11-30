@@ -4,7 +4,7 @@ from scattering import (
     integrate_trajectory,
     integrate_ensemble
 )
-
+import matplotlib.pyplot as plt
 
 def batch_validation(dt=0.01):
     L = 100.0
@@ -178,16 +178,269 @@ def load_ensembles(filename='ensemble_results.npz'):
 
     return ensembles
 
-if __name__ == '__main__':
-    batch_validation()
+def plot_incoming_positions(ensembles):
 
-    rng = np.random.default_rng(44)
+    bins = np.linspace(-50.0, 50.0, 51)
 
-    ensembles = run_all_ensembles(
-        rng,
-        n_samples=100_000,
-        dt=0.01
+    plt.figure(figsize=(8, 5))
+
+    for E, data in ensembles.items():
+        plt.hist(
+            data['x0'],
+            bins=bins,
+            histtype='step',
+            linewidth=1.5,
+            label=f'E = {E}'
+        )
+
+    plt.xlabel('Incoming position $x_0$')
+    plt.ylabel('Count')
+    plt.title('Sampled Incoming Positions')
+    plt.grid()
+    plt.legend()
+    plt.tight_layout()
+
+    plt.savefig('incoming_positions_histogram.png', dpi=300)
+    plt.show()
+
+def plot_scattering_angle_histogram(ensembles):
+
+    bins = np.linspace(-180.0, 180.0, 73)
+
+    plt.figure(figsize=(8, 5))
+
+    for E, data in ensembles.items():
+        plt.hist(
+            data['theta_det_deg'],
+            bins=bins,
+            histtype='step',
+            linewidth=1.5,
+            label=f'E = {E}'
+        )
+
+    plt.xlim(-180, 180)
+    plt.yscale('log')
+
+    plt.xlabel('Detector angle $\\theta_{det}$ (degrees)')
+    plt.ylabel('Count (log scale)')
+    plt.title('Scattering-Angle Distributions')
+    plt.grid()
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig('scattering_angle_histogram.png', dpi=300)
+    plt.show()
+
+def plot_closest_approach_histograms(ensembles):
+
+    energies = [0.75, 1.25, 5.0]
+
+    maximum_r_min = max(
+        np.max(ensembles[E]['r_min'])
+        for E in energies
     )
 
-    print_ensemble_summary(ensembles)
-    save_ensembles(ensembles)
+    r_upper = np.ceil(maximum_r_min)
+
+    x_bins_full = np.linspace(-50.0, 50.0, 201)
+    r_bins_full = np.linspace(0.0, r_upper, 201)
+
+    full_histograms = []
+
+    for E in energies:
+        histogram, _, _ = np.histogram2d(
+            ensembles[E]['x0'],
+            ensembles[E]['r_min'],
+            bins=[x_bins_full, r_bins_full]
+        )
+        full_histograms.append(histogram)
+
+    vmax_full = max(np.max(histogram) for histogram in full_histograms)
+
+    fig, axes = plt.subplots(
+    1,
+    3,
+    figsize=(15, 4.5),
+    constrained_layout=True
+)
+
+    for axis, E, histogram in zip(axes, energies, full_histograms):
+        image = axis.pcolormesh(
+            x_bins_full,
+            r_bins_full,
+            histogram.T,
+            shading='auto',
+            cmap='viridis',
+            vmin=0,
+            vmax=vmax_full
+        )
+
+        axis.axhline(
+            1.0,
+            color='red',
+            linestyle='--',
+            label='$r_{min} = R$'
+        )
+
+        axis.set_title(f'E = {E}')
+        axis.set_xlabel('Incoming position $x_0$')
+        axis.set_ylabel('Closest approach $r_{min}$')
+        axis.legend()
+
+    fig.colorbar(image, ax=axes, label='Count')
+    fig.suptitle('Closest Approach versus Incoming Position')
+
+
+    fig.savefig('closest_approach_full.png', dpi=300)
+    plt.show()
+
+    x_bins_zoom = np.linspace(-5.0, 5.0, 201)
+    r_bins_zoom = np.linspace(0.0, 5.0, 201)
+
+    zoom_histograms = []
+
+    for E in energies:
+        histogram, _, _ = np.histogram2d(
+            ensembles[E]['x0'],
+            ensembles[E]['r_min'],
+            bins=[x_bins_zoom, r_bins_zoom]
+        )
+        zoom_histograms.append(histogram)
+
+    vmax_zoom = max(np.max(histogram) for histogram in zoom_histograms)
+
+    fig, axes = plt.subplots(
+    1,
+    3,
+    figsize=(15, 4.5),
+    constrained_layout=True
+)
+
+    for axis, E, histogram in zip(axes, energies, zoom_histograms):
+        image = axis.pcolormesh(
+            x_bins_zoom,
+            r_bins_zoom,
+            histogram.T,
+            shading='auto',
+            cmap='viridis',
+            vmin=0,
+            vmax=vmax_zoom
+        )
+
+        axis.axhline(
+            1.0,
+            color='red',
+            linestyle='--',
+            label='$r_{min} = R$'
+        )
+
+        axis.set_title(f'E = {E}')
+        axis.set_xlabel('Incoming position $x_0$')
+        axis.set_ylabel('Closest approach $r_{min}$')
+        axis.legend()
+
+    fig.colorbar(image, ax=axes, label='Count')
+    fig.suptitle('Closest Approach near the Nuclear Boundary')
+    fig.savefig('closest_approach_zoom.png', dpi=300)
+    plt.show()
+
+def plot_angle_vs_incoming_position(ensembles):
+
+    energies = [0.75, 1.25, 5.0]
+
+    x_bins_full = np.linspace(-50.0, 50.0, 201)
+    theta_bins = np.linspace(-180.0, 180.0, 181)
+
+    full_histograms = []
+
+    for E in energies:
+        histogram, _, _ = np.histogram2d(
+            ensembles[E]['x0'],
+            ensembles[E]['theta_det_deg'],
+            bins=[x_bins_full, theta_bins]
+        )
+        full_histograms.append(histogram)
+
+    vmax_full = max(np.max(histogram) for histogram in full_histograms)
+
+    fig, axes = plt.subplots(
+        1,
+        3,
+        figsize=(15, 4.5),
+        constrained_layout=True
+    )
+
+    for axis, E, histogram in zip(axes, energies, full_histograms):
+        image = axis.pcolormesh(
+            x_bins_full,
+            theta_bins,
+            histogram.T,
+            shading='auto',
+            cmap='viridis',
+            vmin=0,
+            vmax=vmax_full
+        )
+
+        axis.axhline(90, color='red', linestyle='--', linewidth=1)
+        axis.axhline(-90, color='red', linestyle='--', linewidth=1)
+
+        axis.set_title(f'E = {E}')
+        axis.set_xlabel('Incoming position $x_0$')
+        axis.set_ylabel('Detector angle $\\theta_{det}$ (degrees)')
+
+    fig.colorbar(image, ax=axes, label='Count')
+    fig.suptitle('Detector Angle versus Incoming Position')
+    fig.savefig('detector_angle_full.png', dpi=300)
+    plt.show()
+
+    x_bins_zoom = np.linspace(-5.0, 5.0, 201)
+
+    zoom_histograms = []
+
+    for E in energies:
+        histogram, _, _ = np.histogram2d(
+            ensembles[E]['x0'],
+            ensembles[E]['theta_det_deg'],
+            bins=[x_bins_zoom, theta_bins]
+        )
+        zoom_histograms.append(histogram)
+
+    vmax_zoom = max(np.max(histogram) for histogram in zoom_histograms)
+
+    fig, axes = plt.subplots(
+        1,
+        3,
+        figsize=(15, 4.5),
+        constrained_layout=True
+    )
+
+    for axis, E, histogram in zip(axes, energies, zoom_histograms):
+        image = axis.pcolormesh(
+            x_bins_zoom,
+            theta_bins,
+            histogram.T,
+            shading='auto',
+            cmap='viridis',
+            vmin=0,
+            vmax=vmax_zoom
+        )
+
+        axis.axhline(90, color='red', linestyle='--', linewidth=1)
+        axis.axhline( -90, color='red', linestyle='--', linewidth=1)
+
+        axis.set_title(f'E = {E}')
+        axis.set_xlabel('Incoming position $x_0$')
+        axis.set_ylabel('Detector angle $\\theta_{det}$ (degrees)')
+
+    fig.colorbar(image, ax=axes, label='Count')
+    fig.suptitle('Detector Angle near Central Incoming Positions')
+    fig.savefig('detector_angle_zoom.png', dpi=300)
+    plt.show()
+
+
+
+if __name__ == '__main__':
+    ensembles = load_ensembles()
+    plot_incoming_positions(ensembles)
+    plot_scattering_angle_histogram(ensembles)
+    plot_closest_approach_histograms(ensembles)
+    plot_angle_vs_incoming_position(ensembles)
