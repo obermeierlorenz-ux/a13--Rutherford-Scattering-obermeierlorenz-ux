@@ -51,9 +51,143 @@ def batch_validation(dt=0.01):
         assert np.allclose(batch_result['r_min'], r_min_single)
         assert np.allclose(
             batch_result['theta_det_deg'],
-            theta_single
+            theta_single)
+
+def run_energy_ensemble(
+        E,
+        rng,
+        n_samples,
+        dt=0.01,
+        batch_size=5000
+    ):
+
+    x0_values = rng.uniform(-50.0, 50.0, n_samples)
+
+    collected = {
+        'x0': [],
+        'final_x': [],
+        'final_y': [],
+        'final_vx': [],
+        'final_vy': [],
+        'r_min': [],
+        'theta_det_deg': []
+    }
+
+
+    for start in range(0, n_samples,batch_size):
+        stop = min(start + batch_size, n_samples)
+
+        batch = integrate_ensemble(
+            x0_values[start:stop],
+            E,
+            dt
         )
 
+        for key in collected:
+            collected[key].append(batch[key])
+
+
+        print(f'E = {E}: {stop} / {n_samples} trajectories completed')
+
+    for key in collected:
+        collected[key] = np.concatenate(collected[key])
+
+    return collected
+
+def run_all_ensembles(rng, n_samples, dt=0.01):
+
+    energies = [0.75, 1.25, 5.0]
+    ensembles = { }
+
+    for E in energies:
+        ensembles[E] = run_energy_ensemble(
+            E,
+            rng,
+            n_samples,
+            dt
+        )
+
+    return ensembles
+
+
+
+def print_ensemble_summary(ensembles):
+
+    print()
+    print('Ensemble summary')
+    print('E | samples | backscatter count | backscatter fraction | penetration count | penetration fraction')
+    print('-' * 100)
+
+    for E, data in ensembles.items():
+
+        sample_count = len(data['x0'])
+
+        backscatter_count = np.count_nonzero(
+            np.abs(data['theta_det_deg']) > 90.0
+        )
+
+        penetration_count = np.count_nonzero(
+            data['r_min'] < 1.0
+        )
+
+        print(
+            f'{E:4.2f} | '
+            f'{sample_count:7d} | '
+            f'{backscatter_count:17d} | '
+            f'{backscatter_count / sample_count:20.5f} | '
+            f'{penetration_count:17d} | '
+            f'{penetration_count / sample_count:18.5f}'
+        )
+
+def save_ensembles(ensembles, filename='ensemble_results.npz'):
+
+    saved_data = {}
+
+    for E, data in ensembles.items():
+        prefix = f'E{E:.2f}'.replace('.', '_')
+
+        for key, values in data.items():
+            saved_data[f'{prefix}_{key}'] = values
+
+    np.savez_compressed(filename, **saved_data)
+
+
+def load_ensembles(filename='ensemble_results.npz'):
+
+    energies = [0.75, 1.25, 5.0]
+    keys = [
+        'x0',
+        'final_x',
+        'final_y',
+        'final_vx',
+        'final_vy',
+        'r_min',
+        'theta_det_deg'
+    ]
+
+    ensembles = {}
+
+    with np.load(filename) as saved_data:
+        for E in energies:
+            prefix = f'E{E:.2f}'.replace('.', '_')
+
+            ensembles[E] = {
+                key: saved_data[f'{prefix}_{key}']
+                for key in keys
+            }
+
+    return ensembles
 
 if __name__ == '__main__':
     batch_validation()
+
+    rng = np.random.default_rng(44)
+
+    ensembles = run_all_ensembles(
+        rng,
+        n_samples=100_000,
+        dt=0.01
+    )
+
+    print_ensemble_summary(ensembles)
+    save_ensembles(ensembles)
